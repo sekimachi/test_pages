@@ -1,57 +1,227 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>学園祭 脱出ゲーム</title>
-  <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Breaker</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #151923;
+  color: white;
+  font-family: sans-serif;
+  text-align: center;
+}
+h1 { margin: 20px 0 10px; }
+#info { margin: 12px; }
+canvas {
+  width: min(95vw, 800px);
+  background: #222936;
+  border: 2px solid #586477;
+  border-radius: 8px;
+  display: block;
+  margin: auto;
+  cursor: none;
+}
+button {
+  margin: 15px;
+  padding: 10px 25px;
+  background: #5688ed;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 16px;
+}
+</style>
 </head>
 <body>
-  <div class="app">
 
-    <!-- 左サイドバー -->
-    <aside class="sidebar">
-      <div class="sidebar-title">
-        <div class="small-title">SCHOOL FESTIVAL</div>
-        <h1>脱出ゲーム</h1>
-      </div>
+<h1>IMAGE BREAKER</h1>
+<div id="info">残りブロック：60</div>
 
-      <div class="progress">
-        <div class="progress-text">
-          <span>進行状況</span>
-          <span id="progressText">0 / 9</span>
-        </div>
-        <div class="progress-bar">
-          <div id="progressBar"></div>
-        </div>
-      </div>
+<canvas id="game" width="800" height="600"></canvas>
 
-      <nav id="questionList" class="question-list">
-        <!-- JavaScriptで生成 -->
-      </nav>
+<button onclick="resetGame()">もう一度遊ぶ</button>
 
-      <button id="answersButton" class="sidebar-button">
-        <span>📖</span>
-        <span>過去の解答</span>
-      </button>
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
 
-      <button id="resetButton" class="reset-button">
-        進行状況をリセット
-      </button>
-    </aside>
+const W = 800, H = 600;
+const img = new Image();
+img.src = "image.jpg";
 
-    <!-- メイン画面 -->
-    <main class="main">
-      <div id="content" class="content">
-        <!-- JavaScriptで表示 -->
-      </div>
-    </main>
+const rows = 6, cols = 10;
+const brickW = 76, brickH = 28;
+const gap = 5;
+const offsetX = 10, offsetY = 65;
 
-  </div>
+let bricks = [];
+let ball, bar;
+let playing = false;
+let finished = false;
+let score = 0;
 
-  <div id="toast" class="toast"></div>
+function resetGame() {
+  bricks = [];
 
-  <script src="script.js"></script>
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      bricks.push({
+        x: offsetX + c * (brickW + gap),
+        y: offsetY + r * (brickH + gap),
+        alive: true
+      });
+    }
+  }
+
+  ball = { x: 400, y: 480, dx: 4, dy: -4, radius: 8 };
+  bar = { x: 340, y: 550, w: 120, h: 12 };
+  playing = false;
+  finished = false;
+  score = 0;
+  updateInfo();
+  draw();
+}
+
+function updateInfo() {
+  const remaining = bricks.filter(b => b.alive).length;
+  document.getElementById("info").textContent =
+    `残りブロック：${remaining}　 SCORE：${score}`;
+}
+
+canvas.addEventListener("mousemove", e => {
+  const rect = canvas.getBoundingClientRect();
+  const mouseX = (e.clientX - rect.left) * W / rect.width;
+  bar.x = Math.max(0, Math.min(W - bar.w, mouseX - bar.w / 2));
+  if (!playing) ball.x = bar.x + bar.w / 2;
+  draw();
+});
+
+canvas.addEventListener("click", () => {
+  if (!playing && !finished) playing = true;
+  else if (finished) resetGame();
+});
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+
+  // 画像をブロックの後ろに配置
+  if (img.complete && img.naturalWidth) {
+    ctx.drawImage(img, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = "#222936";
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // ブロック
+  bricks.forEach(b => {
+    if (!b.alive) return;
+
+    ctx.fillStyle = "rgba(40, 55, 85, 0.96)";
+    ctx.fillRect(b.x, b.y, brickW, brickH);
+
+    ctx.strokeStyle = "#91b5f5";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(b.x, b.y, brickW, brickH);
+  });
+
+  // バー
+  ctx.fillStyle = "#65a9ff";
+  ctx.fillRect(bar.x, bar.y, bar.w, bar.h);
+
+  // ボール
+  ctx.beginPath();
+  ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+
+  if (!playing) {
+    ctx.fillStyle = "white";
+    ctx.font = "24px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("クリックしてスタート", W / 2, 520);
+  }
+
+  if (finished) {
+    ctx.fillStyle = "rgba(0,0,0,0.65)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "white";
+    ctx.font = "40px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("GAME CLEAR!", W / 2, 290);
+  }
+}
+
+function update() {
+  if (!playing || finished) return;
+
+  ball.x += ball.dx;
+  ball.y += ball.dy;
+
+  // 壁
+  if (ball.x < ball.radius || ball.x > W - ball.radius)
+    ball.dx *= -1;
+
+  if (ball.y < ball.radius)
+    ball.dy *= -1;
+
+  // バー
+  if (
+    ball.dy > 0 &&
+    ball.y + ball.radius >= bar.y &&
+    ball.y - ball.radius <= bar.y + bar.h &&
+    ball.x >= bar.x &&
+    ball.x <= bar.x + bar.w
+  ) {
+    ball.dy = -Math.abs(ball.dy);
+    ball.dx = ((ball.x - (bar.x + bar.w / 2)) / (bar.w / 2)) * 5;
+  }
+
+  // ブロック
+  for (const b of bricks) {
+    if (!b.alive) continue;
+
+    if (
+      ball.x + ball.radius > b.x &&
+      ball.x - ball.radius < b.x + brickW &&
+      ball.y + ball.radius > b.y &&
+      ball.y - ball.radius < b.y + brickH
+    ) {
+      b.alive = false;
+      ball.dy *= -1;
+      score += 10;
+      updateInfo();
+      break;
+    }
+  }
+
+  // ゲームオーバー
+  if (ball.y > H) {
+    playing = false;
+    finished = true;
+  }
+
+  // クリア
+  if (bricks.every(b => !b.alive)) {
+    playing = false;
+    finished = true;
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+img.onload = draw;
+resetGame();
+loop();
+</script>
+
 </body>
 </html>
